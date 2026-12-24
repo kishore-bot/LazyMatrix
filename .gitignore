@@ -1,0 +1,12 @@
+/.gradle/
+/.kotlin/
+/.idea/
+/.toolchain/
+local.properties
+**/build/
+rust/target/
+
+# Release signing keys and local signing configuration.
+*.jks
+*.keystore
+keystore.properties

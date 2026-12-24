@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: README
+    url: https://github.com/kishore-bot/LazyMatrix#readme
+    about: Install steps, API and examples

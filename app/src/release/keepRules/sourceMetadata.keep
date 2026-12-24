@@ -1,0 +1,2 @@
+# Normalize source filenames in the release DEX. Keep the R8 mapping for retracing.
+-renamesourcefileattribute SourceFile
