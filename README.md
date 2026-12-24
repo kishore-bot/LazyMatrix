@@ -5,6 +5,7 @@
 </p>
 
 <p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.kishore-bot/lazymatrix"><img src="https://img.shields.io/badge/Maven%20Central-0.1.3-0369a1?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven Central 0.1.3"></a>
   <img src="https://img.shields.io/badge/version-0.1.3-2563eb?style=for-the-badge" alt="Version 0.1.3">
   <img src="https://img.shields.io/badge/Android%20ARM64-API%2024%2B-15803d?style=for-the-badge&logo=android&logoColor=white" alt="Android ARM64, API 24 or later">
   <img src="https://img.shields.io/badge/Jetpack-Compose-7c3aed?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
@@ -50,25 +51,19 @@ The resize handles update the selected cell's **whole row and column** through t
 
 ## 📦 Install
 
-Download `lazymatrix-0.1.3-maven.zip` from the [releases](../../releases/latest) and unpack it into your project, for example into `libs/lazymatrix`. Add that folder as a repository in `settings.gradle.kts`:
+<p align="center">
+  <img src="docs/install.svg" alt="One line to install, a 0.4 MB package, Android 7 or later on ARM64, for Jetpack Compose" width="100%">
+</p>
+
+**Add LazyMatrix from Maven Central** in `build.gradle.kts`:
 
 ```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("libs/lazymatrix") }
-    }
-}
+implementation("io.github.kishore-bot:lazymatrix:0.1.3")
 ```
 
-Then add the library to your app:
-
-```kotlin
-implementation("dev.lazymatrix:lazymatrix:0.1.3")
-```
-
-It brings in Compose and JNA by itself. It needs an ARM64 device with Android 7.0 (API 24) or later. To try the demo first, install `lazymatrix-demo-0.1.3.apk` from the same page.
+🧩 **Nothing else to add.** It brings in Compose and JNA by itself.<br>
+📱 **Works on** ARM64 devices with Android 7.0 (API 24) or later.<br>
+🎬 **Try the demo first:** install `lazymatrix-demo-0.1.3.apk` from the [releases](../../releases/latest).
 
 ## 🧩 Public API
 

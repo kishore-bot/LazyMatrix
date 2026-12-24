@@ -1,3 +1,6 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import org.gradle.process.ExecOperations
 import org.gradle.api.file.FileSystemOperations
 import javax.inject.Inject
@@ -5,7 +8,7 @@ import javax.inject.Inject
 plugins {
     id("com.android.library") version "9.5.2"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    `maven-publish`
+    id("com.vanniktech.maven.publish") version "0.37.0"
 }
 
 // Android ABI to Rust target. The library is for ARM64 phones and tablets only.
@@ -27,7 +30,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    publishing { singleVariant("release") }
 }
 
 dependencies {
@@ -42,25 +44,39 @@ dependencies {
     }
 }
 
-publishing {
-    publications.register<MavenPublication>("release") {
-        groupId = "dev.lazymatrix"
-        artifactId = "lazymatrix"
-        version = "0.1.3"
-        pom {
-            name = "LazyMatrix"
-            description = "Huge two-axis grids for Jetpack Compose, with a Rust layout engine"
-            url = "https://github.com/kishore-bot/LazyMatrix"
-            licenses {
-                license {
-                    name = "Apache-2.0"
-                    url = "https://www.apache.org/licenses/LICENSE-2.0"
-                }
+mavenPublishing {
+    configure(AndroidSingleVariantLibrary(JavadocJar.Empty(), SourcesJar.Sources(), "release"))
+    // Uploads only. The release is confirmed by hand on central.sonatype.com.
+    publishToMavenCentral()
+    // Maven Central needs signatures; a local build without a key still works.
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+    coordinates("io.github.kishore-bot", "lazymatrix", "0.1.3")
+    pom {
+        name = "LazyMatrix"
+        description = "Huge two-axis grids for Jetpack Compose, with a Rust layout engine"
+        url = "https://github.com/kishore-bot/LazyMatrix"
+        licenses {
+            license {
+                name = "Apache-2.0"
+                url = "https://www.apache.org/licenses/LICENSE-2.0"
             }
-            scm { url = "https://github.com/kishore-bot/LazyMatrix" }
         }
-        afterEvaluate { from(components["release"]) }
+        developers {
+            developer {
+                id = "kishore-bot"
+                name = "kishore-bot"
+                url = "https://github.com/kishore-bot"
+            }
+        }
+        scm {
+            url = "https://github.com/kishore-bot/LazyMatrix"
+            connection = "scm:git:https://github.com/kishore-bot/LazyMatrix.git"
+            developerConnection = "scm:git:ssh://git@github.com/kishore-bot/LazyMatrix.git"
+        }
     }
+}
+
+publishing {
     repositories {
         maven {
             name = "Build"
