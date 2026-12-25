@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -255,6 +256,34 @@ class LazyMatrixTest {
             state.scrollTo(4L * columnWidth, 0)
         }
         compose.runOnIdle { assertTrue(4L in placed) }
+    }
+
+    @Test
+    fun linkedPanesTranslateByOnePixelWithinTheSameWindow() {
+        lateinit var state: GridScrollState
+        var pixel = 0.dp
+        compose.setContent {
+            with(LocalDensity.current) { pixel = 1.toDp() }
+            state = rememberGridScrollState(100, 100)
+            Column {
+                LazyMatrixX(state, Modifier.width(240.dp).height(42.dp)) { _, column ->
+                    Text("Header", Modifier.testTag("header-$column"))
+                }
+                LazyMatrixXY(state, Modifier.width(240.dp).height(140.dp)) { row, column ->
+                    Text("Cell", Modifier.testTag("cell-$row-$column"))
+                }
+            }
+        }
+
+        val header = compose.onNodeWithTag("header-1")
+        val cell = compose.onNodeWithTag("cell-0-1")
+        val initialLeft = header.getUnclippedBoundsInRoot().left
+        assertEquals(initialLeft.value, cell.getUnclippedBoundsInRoot().left.value, 0.01f)
+
+        compose.runOnIdle { state.scrollTo(1, 0) }
+        val expectedLeft = (initialLeft - pixel).value
+        assertEquals(expectedLeft, header.getUnclippedBoundsInRoot().left.value, 0.01f)
+        assertEquals(expectedLeft, cell.getUnclippedBoundsInRoot().left.value, 0.01f)
     }
 
     @Test

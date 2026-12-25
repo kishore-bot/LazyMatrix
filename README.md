@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://central.sonatype.com/artifact/io.github.kishore-bot/lazymatrix"><img src="https://img.shields.io/badge/Maven%20Central-0.1.3-0369a1?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven Central 0.1.3"></a>
-  <img src="https://img.shields.io/badge/version-0.1.3-2563eb?style=for-the-badge" alt="Version 0.1.3">
+  <a href="https://central.sonatype.com/artifact/io.github.kishore-bot/lazymatrix"><img src="https://img.shields.io/maven-central/v/io.github.kishore-bot/lazymatrix?style=for-the-badge&logo=apachemaven&logoColor=white&label=Maven%20Central" alt="Latest LazyMatrix version on Maven Central"></a>
+  <img src="https://img.shields.io/badge/version-0.1.4-2563eb?style=for-the-badge" alt="Version 0.1.4">
   <img src="https://img.shields.io/badge/Android%20ARM64-API%2024%2B-15803d?style=for-the-badge&logo=android&logoColor=white" alt="Android ARM64, API 24 or later">
   <img src="https://img.shields.io/badge/Jetpack-Compose-7c3aed?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/Kotlin-library-be185d?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin library">
@@ -58,12 +58,12 @@ The resize handles update the selected cell's **whole row and column** through t
 **Add LazyMatrix from Maven Central** in `build.gradle.kts`:
 
 ```kotlin
-implementation("io.github.kishore-bot:lazymatrix:0.1.3")
+implementation("io.github.kishore-bot:lazymatrix:0.1.4")
 ```
 
 🧩 **Nothing else to add.** It brings in Compose and JNA by itself.<br>
 📱 **Works on** ARM64 devices with Android 7.0 (API 24) or later.<br>
-🎬 **Try the demo first:** install `lazymatrix-demo-0.1.3.apk` from the [releases](../../releases/latest).
+🎬 **Try the demo first:** download the demo APK from the [releases](../../releases/latest).
 
 ## 🧩 Public API
 
@@ -186,7 +186,7 @@ The Maven repository is generated at `lazymatrix/build/maven`. To install into y
 
 The build is for ARM64 (`arm64-v8a`) phones and tablets only. It does not run on x86 emulators.
 
-The Android build of the Rust engine uses fat link-time optimization and one codegen unit.
+The Android build of the Rust engine uses optimization level 3, fat link-time optimization and one codegen unit. The demo release uses R8.
 
 ### R8 and ProGuard
 
@@ -195,7 +195,7 @@ The demo release enables R8 and resource shrinking. The library AAR bundles cons
 ## ⚙️ Implementation
 
 - The Rust engine uses 64-bit positions, sparse size overrides, binary search for variable-size axes, and a single pass over visible spans. [Rust engine](rust/src/lib.rs)
-- Compose LazyLayout reuses caller-provided cells by stable row and column keys within a padded viewport. Movement within the window updates placement, and each pane has one clipped graphics layer. [Grid composables](lazymatrix/src/main/kotlin/bot/lazymatrix/LazyMatrix.kt)
+- Compose LazyLayout reuses caller-provided cells by stable row and column keys within a padded viewport. Scrolling translates each pane's content layer, and changes to the visible row or column range update cell placement. [Grid composables](lazymatrix/src/main/kotlin/bot/lazymatrix/LazyMatrix.kt)
 - Compose saves the shared offsets and restores them as panes are measured. Grid bounds and per-pane viewport metadata stay in the library. [Scroll state](lazymatrix/src/main/kotlin/bot/lazymatrix/GridScrollState.kt)
 - The animation at the top is made with [Sculta](https://github.com/wrong-nebula/sculta), a 3D modeling engine written in Rust.
 

@@ -1,0 +1,69 @@
+name: Android release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_to_central:
+        description: Publish this release tag to Maven Central
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned Android and Rust toolchains
+        run: |
+          (set +o pipefail; yes | sdkmanager --licenses > /dev/null)
+          sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' 'ndk;30.0.16248370'
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android --component rustfmt --component clippy
+      - name: Check Rust
+        run: |
+          cargo fmt --check --manifest-path rust/Cargo.toml
+          cargo clippy --locked --all-targets --manifest-path rust/Cargo.toml -- -D warnings
+          cargo test --locked --manifest-path rust/Cargo.toml
+      - name: Build optimized Android release
+        run: bash gradlew :lazymatrix:publishReleasePublicationToBuildRepository :app:assembleRelease :app:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: lazymatrix-release
+          if-no-files-found: error
+          path: |
+            lazymatrix/build/maven
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/mapping/release/mapping.txt
+      - name: Publish to Maven Central
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_to_central
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_PASSWORD }}
+        run: |
+          version=$(sed -nE 's/.*coordinates\("io.github.kishore-bot", "lazymatrix", "([^"]+)"\).*/\1/p' lazymatrix/build.gradle.kts)
+          if [[ -z "$version" || "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+            echo 'Select the release tag that matches the Maven version.' >&2
+            exit 1
+          fi
+          : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Set MAVEN_CENTRAL_USERNAME}"
+          : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Set MAVEN_CENTRAL_PASSWORD}"
+          : "${ORG_GRADLE_PROJECT_signingInMemoryKey:?Set MAVEN_SIGNING_KEY}"
+          bash gradlew --no-configuration-cache :lazymatrix:publishAndReleaseToMavenCentral

@@ -141,12 +141,17 @@ private fun SheetCell(
         modifier.fillMaxSize().background(fill)
             .border(if (onResize != null) 2.dp else 0.5.dp, if (onResize != null) colors.primary else colors.outlineVariant)
     ) {
-        Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(defaultRowHeight), contentAlignment = Alignment.CenterStart) {
-            Text(
-                label, Modifier.padding(horizontal = 10.dp),
-                style = if (emphasize) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+        if (label.isNotEmpty()) {
+            Box(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(defaultRowHeight),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    label, Modifier.padding(horizontal = 10.dp),
+                    style = if (emphasize) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         if (onResize != null) {
             ResizeHandle(Modifier.align(AbsoluteAlignment.BottomLeft), left = true, onResize)

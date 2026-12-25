@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -117,6 +119,8 @@ fun LazyMatrixXY(
 
 private data class CellKey(val row: Long, val column: Long) : Serializable
 
+private data class VisibleCells(val rows: IntRange, val columns: IntRange)
+
 @OptIn(ExperimentalFoundationApi::class)
 private class MatrixItems(
     private val content: @Composable (Long, Long) -> Unit
@@ -184,13 +188,20 @@ private fun Matrix(
         }
     }
 
-    // Scale with the buffer at high screen densities while bounding the reserve
-    // that the native window has to fit before it can add padding.
-    val step = (padding / 2).coerceIn(1, 256).toLong()
+    // Let the pane translate across a full buffer between measure passes.
+    // Dense grids can retry with less reserve before measuring pixel by pixel.
+    val step = padding.coerceIn(1, 256).toLong()
+    val compactStep = (padding / 2).coerceIn(1, 256).toLong()
     val anchor = remember(state, axes, step) {
         derivedStateOf(structuralEqualityPolicy()) {
             val position = state.positionFor(axes)
             PixelPosition(position.x / step * step, position.y / step * step)
+        }
+    }
+    val compactAnchor = remember(state, axes, compactStep) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val position = state.positionFor(axes)
+            PixelPosition(position.x / compactStep * compactStep, position.y / compactStep * compactStep)
         }
     }
     val gestures = when (axes) {
@@ -259,56 +270,80 @@ private fun Matrix(
     val items = remember {
         MatrixItems { row, column -> latestContent.value(row, column) }
     }
-    LazyLayout(
-        itemProvider = { items },
-        modifier = modifier.graphicsLayer { clip = true }.then(gestures)
-    ) { constraints ->
-        require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
-            "LazyMatrix needs a bounded width and height"
-        }
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        state.resize(token, axes, IntSize(width, height))
-        if (width == 0 || height == 0) {
-            items.update(emptyList(), emptyList())
-            return@LazyLayout layout(width, height) {}
-        }
-
-        val window = try {
-            state.geometry.window(anchor.value, width, height, padding, axes, slack = step - 1)
-        } catch (_: GeometryException.ViewportTooDense) {
-            // Close to the limit, measure the current viewport without reserving room to move.
-            try {
-                state.geometry.window(state.positionFor(axes), width, height, padding, axes)
-            } catch (error: GeometryException.ViewportTooDense) {
-                throw IllegalArgumentException("A LazyMatrix pane can display at most 4096 cells", error)
+    val layerOrigin = remember(state, axes) { mutableStateOf(PixelPosition(0, 0)) }
+    Box(modifier.clipToBounds().then(gestures), propagateMinConstraints = true) {
+        LazyLayout(
+            itemProvider = { items },
+            modifier = Modifier.graphicsLayer {
+                val position = state.positionFor(axes)
+                val origin = layerOrigin.value
+                translationX = (origin.x - position.x).toFloat()
+                translationY = (origin.y - position.y).toFloat()
             }
-        }
-        val rows = window.rows
-        val columns = window.columns
-        state.recordWindow(token, axes, IntSize(width, height), rows, columns)
-        items.update(rows, columns)
-        val placeables = buildList(items.itemCount) {
-            var index = 0
-            for (row in rows) {
-                val cellHeight = row.size.toInt()
-                for (column in columns) {
-                    val cellWidth = column.size.toInt()
-                    val cellConstraints = Constraints.fitPrioritizingWidth(cellWidth, cellWidth, cellHeight, cellHeight)
-                    add(compose(index++).single().measure(cellConstraints))
+        ) { constraints ->
+            require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
+                "LazyMatrix needs a bounded width and height"
+            }
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            state.resize(token, axes, IntSize(width, height))
+            if (width == 0 || height == 0) {
+                items.update(emptyList(), emptyList())
+                return@LazyLayout layout(width, height) {}
+            }
+
+            var origin = anchor.value
+            val window = try {
+                try {
+                    state.geometry.window(origin, width, height, padding, axes, slack = step - 1)
+                } catch (error: GeometryException.ViewportTooDense) {
+                    if (compactStep == step) throw error
+                    origin = compactAnchor.value
+                    state.geometry.window(origin, width, height, padding, axes, slack = compactStep - 1)
+                }
+            } catch (_: GeometryException.ViewportTooDense) {
+                // At the limit, the exact viewport still has to fit.
+                try {
+                    origin = state.positionFor(axes)
+                    state.geometry.window(origin, width, height, padding, axes)
+                } catch (error: GeometryException.ViewportTooDense) {
+                    throw IllegalArgumentException("A LazyMatrix pane can display at most 4096 cells", error)
                 }
             }
-        }
-        layout(width, height) {
-            val position = state.positionFor(axes)
-            val visibleRows = rows.visibleSpanIndices(position.y, height)
-            val visibleColumns = columns.visibleSpanIndices(position.x, width)
-            for (row in visibleRows) {
-                val y = (rows[row].start - position.y).toInt()
-                val rowStart = row * columns.size
-                for (column in visibleColumns) {
-                    val x = (columns[column].start - position.x).toInt()
-                    placeables[rowStart + column].place(x, y)
+            val rows = window.rows
+            val columns = window.columns
+            layerOrigin.value = origin
+            state.recordWindow(token, axes, IntSize(width, height), rows, columns)
+            items.update(rows, columns)
+            val placeables = buildList(items.itemCount) {
+                var index = 0
+                for (row in rows) {
+                    val cellHeight = row.size.toInt()
+                    for (column in columns) {
+                        val cellWidth = column.size.toInt()
+                        val cellConstraints = Constraints.fitPrioritizingWidth(cellWidth, cellWidth, cellHeight, cellHeight)
+                        add(compose(index++).single().measure(cellConstraints))
+                    }
+                }
+            }
+            // A pixel of scroll moves the shared layer. Only a change in viewport
+            // membership needs to run placement for the visible cells.
+            val visible = derivedStateOf(structuralEqualityPolicy()) {
+                val position = state.positionFor(axes)
+                VisibleCells(
+                    rows.visibleSpanIndices(position.y, height),
+                    columns.visibleSpanIndices(position.x, width)
+                )
+            }
+            layout(width, height) {
+                val (visibleRows, visibleColumns) = visible.value
+                for (row in visibleRows) {
+                    val y = (rows[row].start - origin.y).toInt()
+                    val rowStart = row * columns.size
+                    for (column in visibleColumns) {
+                        val x = (columns[column].start - origin.x).toInt()
+                        placeables[rowStart + column].place(x, y)
+                    }
                 }
             }
         }

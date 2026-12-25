@@ -20,5 +20,6 @@ required-features = ["bindgen"]
 
 [profile.android]
 inherits = "release"
+opt-level = 3
 lto = "fat"
 codegen-units = 1

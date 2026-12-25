@@ -50,7 +50,7 @@ mavenPublishing {
     publishToMavenCentral()
     // Maven Central needs signatures; a local build without a key still works.
     if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
-    coordinates("io.github.kishore-bot", "lazymatrix", "0.1.3")
+    coordinates("io.github.kishore-bot", "lazymatrix", "0.1.4")
     pom {
         name = "LazyMatrix"
         description = "Huge two-axis grids for Jetpack Compose, with a Rust layout engine"
