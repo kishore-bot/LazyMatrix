@@ -178,11 +178,11 @@ Build on Linux or WSL with JDK 17 or newer, Android SDK Platform 37.2, Android N
 
 ```bash
 cargo test --locked --manifest-path rust/Cargo.toml
-bash gradlew :lazymatrix:publishReleasePublicationToBuildRepository
+bash gradlew :lazymatrix:publishMavenPublicationToBuildRepository
 bash gradlew :app:assembleDebug :app:assembleRelease
 ```
 
-The Maven repository is generated at `lazymatrix/build/maven`. To install into your local Maven repository instead, run `:lazymatrix:publishReleasePublicationToMavenLocal` and use `mavenLocal()` in the consumer's settings.
+The Maven repository is generated at `lazymatrix/build/maven`. To install into your local Maven repository instead, run `:lazymatrix:publishMavenPublicationToMavenLocal` and use `mavenLocal()` in the consumer's settings.
 
 The build is for ARM64 (`arm64-v8a`) phones and tablets only. It does not run on x86 emulators.
 

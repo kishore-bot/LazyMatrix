@@ -32,8 +32,17 @@ jobs:
           java-version: '21'
       - name: Install pinned Android and Rust toolchains
         run: |
-          (set +o pipefail; yes | sdkmanager --licenses > /dev/null)
-          sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' 'ndk;30.0.16248370'
+          export ANDROID_HOME="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          tools="$RUNNER_TEMP/android-command-line-tools.zip"
+          curl --fail --silent --show-error --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o "$tools"
+          echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  $tools" | sha256sum --check
+          unzip -q "$tools" -d "$RUNNER_TEMP/android-tools"
+          sdkmanager="$RUNNER_TEMP/android-tools/cmdline-tools/bin/sdkmanager"
+          (set +o pipefail; yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null)
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-37.2' 'build-tools;36.0.0' 'ndk;30.0.16248370'
           rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android --component rustfmt --component clippy
       - name: Check Rust
         run: |
@@ -41,7 +50,7 @@ jobs:
           cargo clippy --locked --all-targets --manifest-path rust/Cargo.toml -- -D warnings
           cargo test --locked --manifest-path rust/Cargo.toml
       - name: Build optimized Android release
-        run: bash gradlew :lazymatrix:publishReleasePublicationToBuildRepository :app:assembleRelease :app:assembleDebugAndroidTest
+        run: bash gradlew :lazymatrix:publishMavenPublicationToBuildRepository :app:assembleRelease :app:assembleDebugAndroidTest
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: lazymatrix-release
